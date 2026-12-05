@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## v0.1.3.0.6 — 2026-12-05
+### Fixed
+- Restore tiered Pure Daisy slots and fix item extraction. (thx to Japples0 for the PR!)
+
 ## v0.1.3.0.5 — 2026-10-10
 ### Fixed
 - Greenhouse now outputs every mana in its buffer, not just everything above 95%
