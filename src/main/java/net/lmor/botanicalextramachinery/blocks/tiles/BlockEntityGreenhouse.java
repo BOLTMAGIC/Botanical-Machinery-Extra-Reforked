@@ -52,6 +52,8 @@ public class BlockEntityGreenhouse extends ExtraBotanicalTile implements IEnergy
     private final static int UPGRADE_SIZE = 8;
 
     private int slotLimit = 1;
+    // Set when the flower stack limit changes; excess flowers are ejected on the next server tick.
+    private boolean flowerLimitCheckPending = false;
     private final static int baseManaStorage = LibXServerConfig.GreenhouseSettings.manaStorage;
     private final static int baseEnergyStorage = LibXServerConfig.GreenhouseSettings.energyCapacity;
     private boolean upgrade_cost_energy;
@@ -140,7 +142,7 @@ public class BlockEntityGreenhouse extends ExtraBotanicalTile implements IEnergy
                 case 0 -> {
                     flowerInventory.setSlotLimits(1);
                     this.slotLimit = 1;
-                    dropLimitFlowers();
+                    this.flowerLimitCheckPending = true;
                 }
                 case 1 -> upgrade_gen_mana = false;
                 case 2 -> upgrade_slot_add = false;
@@ -172,7 +174,7 @@ public class BlockEntityGreenhouse extends ExtraBotanicalTile implements IEnergy
                         case 0 -> {
                             this.slotLimit = item.getValueItem();
                             flowerInventory.setSlotLimits(this.slotLimit);
-                            dropLimitFlowers();
+                            this.flowerLimitCheckPending = true;
                             stop = true;
                         }
                         case 1 ->{
@@ -324,6 +326,15 @@ public class BlockEntityGreenhouse extends ExtraBotanicalTile implements IEnergy
         if (this.level != null && !this.level.isClientSide) {
             if (this.getMainNode() != null && !this.getMainNode().isReady()){
                 this.getMainNode().create(this.level, this.getBlockPos());
+            }
+
+            // Ejecting straight from the upgrade slot callback duplicated flowers: Forge's
+            // SlotItemHandler.getMaxStackSize (used by sorting mods) empties the slot for a moment,
+            // and the caller then writes back flowers it had already counted. Waiting one tick means
+            // we only eject when the upgrade is really gone.
+            if (this.flowerLimitCheckPending) {
+                this.flowerLimitCheckPending = false;
+                dropLimitFlowers();
             }
 
             if (greenhouseSleep <= 0){
@@ -582,12 +593,12 @@ public class BlockEntityGreenhouse extends ExtraBotanicalTile implements IEnergy
 
         IAdvancedItemHandlerModifiable inventoryFlower = this.getFlowerInventory().getUnrestricted();
         for (int i = 0; i < flowerInventory.getSlots(); i++){
-            ItemStack itemStack = inventoryFlower.getStackInSlot(i).copy();
+            int excess = inventoryFlower.getStackInSlot(i).getCount() - this.slotLimit;
+            if (excess <= 0) continue;
+
+            // Drop exactly what was taken out of the slot.
+            ItemStack itemStack = inventoryFlower.extractItem(i, excess, false);
             if (itemStack.isEmpty()) continue;
-
-            itemStack.setCount(itemStack.getCount() - this.slotLimit);
-
-            inventoryFlower.extractItem(i, itemStack.getCount(), false);
             ItemEntity ie = new ItemEntity(this.level, (double)this.worldPosition.getX() + 0.5, (double)this.worldPosition.getY() + 0.7, (double)this.worldPosition.getZ() + 0.5, itemStack);
             this.level.addFreshEntity(ie);
         }
