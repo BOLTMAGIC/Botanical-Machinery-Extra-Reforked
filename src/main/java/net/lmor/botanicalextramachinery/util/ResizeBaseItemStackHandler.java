@@ -27,7 +27,9 @@ public class ResizeBaseItemStackHandler extends ItemStackHandler implements IAdv
     private final int defaultSlotLimit;
     private final Set<Integer> insertionOnlySlots;
     private final Set<Integer> outputSlots;
-    private static Map<Integer, Integer> slotLimits;
+    // Per handler: a static map made every Greenhouse share one stack-upgrade limit
+    // (and, in singleplayer, let the client copy overwrite the server's limit).
+    private Map<Integer, Integer> slotLimits;
     private final Map<Integer, Predicate<ItemStack>> slotValidators;
     private final Consumer<Integer> contentsChanged;
     private Container vanilla = null;
@@ -47,11 +49,11 @@ public class ResizeBaseItemStackHandler extends ItemStackHandler implements IAdv
     public void setSlotLimits(int limit){
         Map<Integer, Integer> aa = new HashMap<>();
 
-        for (Integer slot: slotLimits.keySet()){
+        for (Integer slot: this.slotLimits.keySet()){
             aa.put(slot, limit);
         }
 
-        slotLimits = ImmutableMap.copyOf(aa);
+        this.slotLimits = ImmutableMap.copyOf(aa);
     }
 
     @Nonnull
